@@ -1,0 +1,13 @@
+# --- Core Framework ---
+pipecat-ai[silero,openai,ollama,local]
+
+# --- Audio Drivers ---
+PyAudio==0.2.14
+loguru==0.7.2
+
+# --- Networking & Automation ---
+requests==2.31.0
+aiohttp==3.9.3
+
+# --- Utilities ---
+python-dotenv==1.0.1

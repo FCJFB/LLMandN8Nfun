@@ -1,0 +1,112 @@
+services:
+  # 1. The Database (Memory & Tasks)
+  postgres:
+    image: ankane/pgvector:latest
+    container_name: postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_DB: n8n_memory
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5' # Limit to 50% of one core (it's just a DB!)
+          memory: 512M # DB doesn't need much RAM
+    restart: always
+    networks:
+      - ai_network
+    secrets:
+      - db_password
+
+  # 2. The LLM Engine (Ollama)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    environment:
+      - OLLAMA_KEEP_ALIVE=5m # Unloads model after 5m to free up VRAM for games
+      - OLLAMA_FLASH_ATTENTION=1 # Speed boost for older cards like 1080 Ti
+    volumes:
+      - ./ollama_data:/root/.ollama
+    networks:
+      - ai_network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    restart: always
+
+  # 3. Local Whisper (Voice Recognition)
+  # FIXED IMAGE: Using the Wyoming-compatible version for Home Assistant support
+  # 3. Local Voice Engine (Speaches running Whisper)
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cuda
+    container_name: speaches
+    ports:
+      - "8000:8000"
+    environment:
+      - WHISPER__MODEL=Systran/faster-distil-whisper-medium.en
+      - WHISPER__COMPUTE_TYPE=int8
+      - PRELOAD_MODELS='["Systran/faster-distil-whisper-medium.en"]'
+      - STT_MODEL_TTL=0
+    volumes:
+      - ./speaches_data:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    restart: always
+    networks:
+      - ai_network
+
+  # 4. The Orchestrator (n8n)
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - GENERIC_TIMEZONE=Europe/Berlin
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5' # Prevents n8n loops from lagging your PC
+          memory: 2G
+    volumes:
+      - ./n8n_data:/home/node/.n8n
+    networks:
+      - ai_network
+    depends_on:
+      - postgres
+      - ollama
+    restart: always
+  # 5. Local Text-to-Speech (The Mouth)
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    container_name: kokoro
+    ports:
+      - "8880:8880"
+    restart: always
+    networks:
+      - ai_network
+networks:
+  ai_network:
+    driver: bridge
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt

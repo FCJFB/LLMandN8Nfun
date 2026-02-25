@@ -1,0 +1,22 @@
+# Ignore code-server temporary configs and sockets
+code_server_config/
+
+# Ignore local AI data and databases
+ollama_data/
+postgres_data/
+speaches_data/
+n8n_data/
+
+# Ignore secrets
+secrets/
+*.txt
+!requirements.txt
+
+# Python bloat
+__pycache__/
+.venv/
+.env
+
+# OS files
+.DS_Store
+Thumbs.db
